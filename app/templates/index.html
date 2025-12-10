@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Segmentasi Daun - Dynamic K Means</title>
+
+<style>
+  :root {
+    --bg: linear-gradient(135deg,#0f172a,#1e293b);
+    --card: rgba(255,255,255,0.05);
+    --accent: #38bdf8;
+  }
+  body {
+    margin:0; background:var(--bg);
+    font-family:Poppins,Arial; color:#e6eef8;
+  }
+  .container { max-width:1200px; margin:40px auto; padding:20px; }
+
+  h1 { text-align:center; color:var(--accent); font-size:28px; font-weight:700; }
+
+  /* uploader */
+  .uploader{
+    background:var(--card); padding:20px; border-radius:14px;
+    border:1px solid rgba(255,255,255,0.08);
+    box-shadow:0 8px 30px rgba(0,0,0,0.4);
+  }
+
+  input[type="file"], select {
+    width:100%; padding:12px;
+    background:#0b1220; border-radius:10px;
+    border:1px solid #334155; color:white;
+    margin-bottom:12px;
+  }
+
+  .btn {
+    width:100%; padding:12px; border-radius:12px;
+    background:linear-gradient(90deg,#06b6d4,#3b82f6);
+    border:0; color:white; font-weight:600;
+    cursor:pointer;
+  }
+
+  .loader{
+    display:none; margin:18px auto; width:55px; height:55px;
+    border-radius:50%; border:6px solid rgba(255,255,255,0.2);
+    border-top-color:var(--accent); animation:spin .8s linear infinite;
+  }
+  @keyframes spin{100%{transform:rotate(360deg)}}
+
+  /* result grid */
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:25px; }
+  @media(max-width:860px){ .grid{ grid-template-columns:1fr; } }
+
+  .card{
+    background:rgba(255,255,255,0.03);
+    padding:15px; border-radius:14px; text-align:center;
+  }
+  .preview{
+    width:100%; border-radius:12px;
+    border:2px solid rgba(255,255,255,0.08);
+    background:#07101a;
+  }
+
+  /* cluster grid */
+  .cluster-grid{
+    margin-top:25px;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:14px;
+  }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <h1>Segmentasi Daun — Dynamic K-Means (Custom K)</h1>
+
+  <div class="uploader">
+      <input type="file" id="fileInput" accept="image/*">
+
+      <label>Pilih jumlah K:</label>
+      <select id="kValue">
+        <option value="3">K = 3</option>
+        <option value="5">K = 5</option>
+        <option value="7">K = 7</option>
+        <option value="10">K = 10</option>
+      </select>
+
+      <button class="btn" onclick="uploadLeaf()">Proses Segmentasi</button>
+
+      <div class="loader" id="loader"></div>
+  </div>
+
+  <!-- hasil 3 utama -->
+  <div id="resultGrid" class="grid" style="display:none">
+    <div class="card">
+      <h3>Gambar Asli</h3>
+      <img id="imgOriginal" class="preview">
+    </div>
+
+    <div class="card">
+      <h3>Mask Daun Final</h3>
+      <img id="imgMask" class="preview">
+    </div>
+
+    <div class="card">
+      <h3>Total Cluster</h3>
+      <p id="clusterInfo"></p>
+    </div>
+  </div>
+
+  <!-- hasil cluster -->
+  <div id="clusterContainer" class="cluster-grid" style="display:none"></div>
+
+</div>
+
+<script>
+async function uploadLeaf(){
+    const file = document.getElementById("fileInput").files[0];
+    const k = document.getElementById("kValue").value;
+
+    if(!file){
+        alert("Pilih gambar terlebih dahulu!");
+        return;
+    }
+
+    const loader = document.getElementById("loader");
+    loader.style.display = "block";
+
+    const form = new FormData();
+    form.append("file", file);
+    form.append("k", k);
+
+    try{
+        const res = await fetch("/upload-leaf", { method: "POST", body: form });
+        const data = await res.json();
+
+        loader.style.display = "none";
+
+        if(!data.success){
+            alert("Error: " + data.error);
+            return;
+        }
+
+        // tampilkan grid utama
+        document.getElementById("resultGrid").style.display = "grid";
+
+        document.getElementById("imgOriginal").src = "data:image/jpeg;base64," + data.original;
+        document.getElementById("imgMask").src     = "data:image/jpeg;base64," + data.mask;
+        document.getElementById("clusterInfo").innerHTML = "Total Cluster: " + data.clusters.length;
+
+        // tampilkan semua cluster
+        const container = document.getElementById("clusterContainer");
+        container.innerHTML = "";
+        container.style.display = "grid";
+
+        data.clusters.forEach((img64, idx) => {
+            container.innerHTML += `
+              <div class="card">
+                <h4>Cluster ${idx+1}</h4>
+                <img class="preview" src="data:image/jpeg;base64,${img64}">
+              </div>`;
+        });
+
+    }catch(err){
+        loader.style.display = "none";
+        alert("Request gagal: " + err);
+    }
+}
+</script>
+
+</body>
+</html>
